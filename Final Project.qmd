@@ -1,0 +1,171 @@
+---
+title: "STA345 Project 2"
+format: pdf
+editor: visual
+author: Hannah Choi, Hannah Wang
+---
+
+# Introduction
+
+```{r}
+library(dplyr)
+library(tidyverse)
+library(ggplot2)
+library(tidyr)
+library(readxl)
+```
+
+# Data Cleaning
+
+```{r}
+# US OPEN
+usopen2010 <- read_csv("us_open/usopen.csv")      %>% mutate(year = 2010, competition = "USOpen")
+usopen2011 <- read_csv("us_open/usopen (1).csv")  %>% mutate(year = 2011, competition = "USOpen")
+usopen2012 <- read_csv("us_open/usopen (2).csv")  %>% mutate(year = 2012, competition = "USOpen")
+usopen2013 <- read_csv("us_open/usopen (3).csv")  %>% mutate(year = 2013, competition = "USOpen")
+usopen2014 <- read_csv("us_open/usopen (4).csv")  %>% mutate(year = 2014, competition = "USOpen")
+usopen2015 <- read_csv("us_open/usopen (5).csv")  %>% mutate(year = 2015, competition = "USOpen")
+usopen2016 <- read_csv("us_open/usopen (6).csv")  %>% mutate(year = 2016, competition = "USOpen")
+usopen2017 <- read_csv("us_open/usopen (7).csv")  %>% mutate(year = 2017, competition = "USOpen")
+usopen2018 <- read_csv("us_open/usopen (8).csv")  %>% mutate(year = 2018, competition = "USOpen")
+usopen2019 <- read_csv("us_open/usopen (9).csv")  %>% mutate(year = 2019, competition = "USOpen")
+
+
+# WTA Women's Tour
+wta2010 <- read_excel("wta_womens_tour/2010.xls")   %>% mutate(year = 2010, competition = "WTA")
+wta2011 <- read_excel("wta_womens_tour/2011.xls")   %>% mutate(year = 2011, competition = "WTA")
+wta2012 <- read_excel("wta_womens_tour/2012.xls")   %>% mutate(year = 2012, competition = "WTA")
+wta2013 <- read_excel("wta_womens_tour/2013.xlsx")  %>% mutate(year = 2013, competition = "WTA")
+wta2014 <- read_excel("wta_womens_tour/2014.xlsx")  %>% mutate(year = 2014, competition = "WTA")
+wta2015 <- read_excel("wta_womens_tour/2015.xlsx")  %>% mutate(year = 2015, competition = "WTA")
+wta2016 <- read_excel("wta_womens_tour/2016.xlsx")  %>% mutate(year = 2016, competition = "WTA")
+wta2017 <- read_excel("wta_womens_tour/2017.xlsx")  %>% mutate(year = 2017, competition = "WTA")
+wta2018 <- read_excel("wta_womens_tour/2018.xlsx")  %>% mutate(year = 2018, competition = "WTA")
+wta2019 <- read_excel("wta_womens_tour/2019.xlsx")  %>% mutate(year = 2019, competition = "WTA")
+
+
+# ATP Men's Tour
+atp2010 <- read_excel("atp_mens_tour/2010.xls")     %>% mutate(year = 2010, competition = "ATP")
+atp2011 <- read_excel("atp_mens_tour/2011.xls")     %>% mutate(year = 2011, competition = "ATP")
+atp2012 <- read_excel("atp_mens_tour/2012.xls")     %>% mutate(year = 2012, competition = "ATP")
+atp2013 <- read_excel("atp_mens_tour/2013.xlsx")    %>% mutate(year = 2013, competition = "ATP")
+atp2014 <- read_excel("atp_mens_tour/2014.xlsx")    %>% mutate(year = 2014, competition = "ATP")
+atp2015 <- read_excel("atp_mens_tour/2015.xlsx")    %>% mutate(year = 2015, competition = "ATP")
+atp2016 <- read_excel("atp_mens_tour/2016.xlsx")    %>% mutate(year = 2016, competition = "ATP")
+atp2017 <- read_excel("atp_mens_tour/2017.xlsx")    %>% mutate(year = 2017, competition = "ATP")
+atp2018 <- read_excel("atp_mens_tour/2018.xlsx")    %>% mutate(year = 2018, competition = "ATP")
+atp2019 <- read_excel("atp_mens_tour/2019.xlsx")    %>% mutate(year = 2019, competition = "ATP")
+```
+
+```{r}
+library(dplyr)
+library(purrr)
+
+dfs <- list(
+  usopen2010, usopen2011, usopen2012, usopen2013, usopen2014,
+  usopen2015, usopen2016, usopen2017, usopen2018, usopen2019,
+  atp2010, atp2011, atp2012, atp2013, atp2014, atp2015, atp2016, atp2017, atp2018, atp2019,
+  wta2010, wta2011, wta2012, wta2013, wta2014, wta2015, wta2016, wta2017, wta2018, wta2019
+)
+
+library(data.table)
+
+dt_list <- lapply(dfs, setDT)
+
+for (col in mixed_cols) {
+  for (i in seq_along(dt_list)) {
+    dt_list[[i]][, (col) := as.character(get(col))]
+  }
+}
+
+combined_dt <- rbindlist(dt_list, fill = TRUE, use.names = TRUE, idcol = "source")
+
+tennis_data <- as.data.frame(combined_dt)
+tennis_data
+```
+
+```{r}
+colnames(tennis_data)
+```
+
+# Model
+
+```{r}
+library(dplyr)
+library(ranger)
+library(caret)
+
+tennis_model <- tennis %>%
+  filter(!is.na(WRank), !is.na(LRank)) %>%
+  mutate(
+    WRank = as.numeric(WRank),
+    LRank = as.numeric(LRank),
+    WPts  = as.numeric(WPts),
+    LPts  = as.numeric(LPts),
+    RankDiff = WRank - LRank,
+    PtsDiff  = WPts - LPts
+  )
+
+
+data_win <- tennis_model %>%
+  transmute(
+    RankDiff,
+    PtsDiff,
+    Surface,
+    Series,
+    Round,
+    Best_of = `Best of`,
+    AvgOdds = AvgW,
+    target = 1
+  )
+
+data_lose <- tennis_model %>%
+  transmute(
+    RankDiff = -RankDiff,
+    PtsDiff  = -PtsDiff,
+    Surface,
+    Series,
+    Round,
+    Best_of = `Best of`,
+    AvgOdds = AvgL,
+    target = 0
+  )
+
+tennis_rf_data <- bind_rows(data_win, data_lose)
+
+tennis_rf_data <- tennis_rf_data %>%
+  mutate(
+    Surface = as.factor(Surface),
+    Series  = as.factor(Series),
+    Round   = as.factor(Round),
+    target  = as.factor(target)
+  )
+
+
+set.seed(123)
+
+trainIndex <- createDataPartition(tennis_rf_data$target, p = 0.8, list = FALSE)
+
+trainData <- tennis_rf_data[trainIndex, ]
+testData  <- tennis_rf_data[-trainIndex, ]
+
+rf_model <- ranger(
+  target ~ .,
+  data = trainData,
+  num.trees = 500,
+  importance = "impurity",
+  probability = TRUE
+)
+
+print(rf_model)
+
+pred_probs <- predict(rf_model, data = testData)$predictions[,2]
+pred_class <- ifelse(pred_probs > 0.5, 1, 0)
+
+confusionMatrix(
+  factor(pred_class),
+  testData$target
+)
+
+importance(rf_model)
+```
